@@ -1,9 +1,10 @@
+<!-- index.html -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Card Tracker</title>
+<title>Game Master</title>
 <style>
 :root{
   --bg:#f3f1ec; --surface:#fffefb; --ink:#1d2433; --muted:#6a7285; --line:#d9d5ca;
@@ -30,10 +31,16 @@ h1{font:700 1.7rem/1.2 Georgia,"Times New Roman",serif;margin:0 0 4px}
 h2{font:700 1.15rem/1.3 Georgia,serif;margin:0 0 10px}
 .sub{color:var(--muted);margin:0 0 20px}
 h1,.sub{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.85)}
-/* page layout: main content on the left, action log on the right */
+
+/* page layout: main content on the left, characters button + action log on the right */
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
 .left{min-width:0}
-.log{position:sticky;top:12px;max-height:calc(100vh - 24px);display:flex;flex-direction:column}
+.right{position:sticky;top:12px;display:flex;flex-direction:column;gap:10px}
+.log{max-height:calc(100vh - 88px);display:flex;flex-direction:column}
+.charlink{display:block;text-align:center;text-decoration:none;font-weight:700;padding:10px 14px;border-radius:10px;
+  background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.charlink:hover{border-color:var(--ink)}
+.charlink:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .log-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .log-head h2{margin:0}
 .log-head button{padding:3px 9px;font-size:.85rem}
@@ -44,7 +51,8 @@ h1,.sub{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.85)}
 .log li .t{display:block;color:var(--muted);font-size:.78rem}
 @media (max-width:900px){
   .layout{grid-template-columns:1fr}
-  .log{position:static;max-height:380px}
+  .right{position:static}
+  .log{max-height:380px}
 }
 
 .players{display:grid;grid-template-columns:1fr 1fr;gap:14px}
@@ -76,6 +84,7 @@ button:hover{border-color:var(--ink)}
 .stats li.on label.act{color:var(--ink);font-weight:700}
 .addstat{display:flex;gap:8px;margin-top:12px}
 .addstat input{flex:1}
+.addstat select{flex:1}
 .empty{color:var(--muted);font-style:italic;padding:8px 0}
 .drawn{margin:16px 0;text-align:center;padding:22px 14px}
 .drawn .card{display:inline-block;min-width:220px;border:2px solid var(--ink);border-radius:12px;padding:16px 22px;background:var(--bg);animation:flip .35s ease}
@@ -99,8 +108,8 @@ button:hover{border-color:var(--ink)}
 </head>
 <body>
 <main>
-  <h1>Card Tracker</h1>
-  <p class="sub">Name your players, define your cards, then draw. Each draw is random from your card list and never runs out.</p>
+  <h1>Game Master</h1>
+  <p class="sub">Each draw is random from your card list and never runs out.</p>
 
   <div class="layout">
     <div class="left">
@@ -129,16 +138,19 @@ button:hover{border-color:var(--ink)}
       </section>
     </div>
 
-    <aside class="panel log" aria-label="Action log">
-      <div class="log-head">
-        <h2>Action log</h2>
-        <button id="clearLog">Clear</button>
-      </div>
-      <ul id="log"></ul>
-    </aside>
+    <div class="right">
+      <a class="charlink" href="characters.html">Characters</a>
+      <aside class="panel log" aria-label="Action log">
+        <div class="log-head">
+          <h2>Action log</h2>
+          <button id="clearLog">Clear</button>
+        </div>
+        <ul id="log"></ul>
+      </aside>
+    </div>
   </div>
 </main>
-
+<script src="characters-data.js"></script>
 <script>
 const KEY = "card-tracker-v1";
 const FREE_DEFAULT = 3;
@@ -186,6 +198,13 @@ const $ = id => document.getElementById(id);
 const fmt = n => (n > 0 ? "+" : "") + n;
 function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 const cls = v => v > 0 ? "pos" : v < 0 ? "neg" : "";
+// Dropdown of characters, pulled from characters-data.js
+const CHAR_GROUPS = typeof GROUPS !== "undefined" ? GROUPS : [];
+const charName = (g, u) => `${u.unit || g.name} ${u.id} (${u.hp}hp/${u.atk}atk)`;
+const CHAR_OPTIONS = CHAR_GROUPS.filter(g => g.units.length).map((g, gi) => `
+  <optgroup label="${esc(g.name)}">
+    ${g.units.map((u, ui) => `<option value="${gi}:${ui}">${esc(u.id)}: ${esc(u.ability)} (${u.hp}hp/${u.atk}atk)</option>`).join("")}
+  </optgroup>`).join("");
 
 // Add an entry to the action log (newest first). p = player index, or -1 for general actions.
 function addLog(msg, p = -1){
@@ -235,7 +254,13 @@ function renderPlayers(){
         ${[...perm, ...extra].map(row).join("")}
       </ul>
       <div class="addstat">
-        <input class="newstat" data-i="${i}" placeholder="Character name, hp/attack" aria-label="New permanent stat for player ${i+1}">
+        <select class="pick" data-i="${i}" aria-label="Pick a character for player ${i+1}">
+          <option value="">Pick a character from the list…</option>
+          ${CHAR_OPTIONS}
+        </select>
+      </div>
+      <div class="addstat">
+        <input class="newstat" data-i="${i}" placeholder="Or type a custom name" aria-label="New permanent stat for player ${i+1}">
         <button data-addstat="${i}">Add</button>
       </div>`;
     $("players").appendChild(el);
@@ -350,6 +375,13 @@ $("players").addEventListener("input", e => {
   if (e.target.classList.contains("name")) { state.players[+e.target.dataset.i].name = e.target.value; save(); }
 });
 $("players").addEventListener("change", e => {
+  // character dropdown: add the picked character right away
+  if (e.target.classList.contains("pick")) {
+    const [gi, ui] = e.target.value.split(":");
+    const g = CHAR_GROUPS.filter(x => x.units.length)[+gi], u = g && g.units[+ui];
+    if (u) addPermStat(+e.target.dataset.i, charName(g, u));
+    return renderAll();
+  }
   // ability on/off checkbox
   if (e.target.dataset.act) {
     const [i, s] = e.target.dataset.act.split("|");
@@ -434,6 +466,7 @@ $("restoreCards").addEventListener("click", () => {
 $("clearLog").addEventListener("click", () => { state.log = []; renderAll(); });
 
 renderAll();
+
 </script>
 </body>
 </html>

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Characters</title>
+<style>
+:root{
+  --bg:#f3f1ec; --surface:#fffefb; --ink:#1d2433; --muted:#6a7285; --line:#d9d5ca;
+  --atk:#b4533c; --hp:#2f6f6a; --accent:#1d2433;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#14171f; --surface:#1d212c; --ink:#ece9e1; --muted:#98a0b3; --line:#323848;
+    --atk:#e08a72; --hp:#5fb3aa; --accent:#ece9e1;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#14171f; --surface:#1d212c; --ink:#ece9e1; --muted:#98a0b3; --line:#323848;
+  --atk:#e08a72; --hp:#5fb3aa; --accent:#ece9e1;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:16px/1.5 "Trebuchet MS","Segoe UI",system-ui,sans-serif;
+  background:var(--bg) url("https://wallpapershome.com/images/pages/pic_h/6524.jpg") center / cover no-repeat fixed}
+main{max-width:1100px;margin:0 auto;padding:20px 16px 48px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:4px}
+h1{font:700 1.7rem/1.2 Georgia,"Times New Roman",serif;margin:0;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.85)}
+.sub{margin:0 0 20px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.85)}
+.back{text-decoration:none;font-weight:700;padding:8px 14px;border-radius:8px;background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.back:hover{border-color:var(--ink)}
+.back:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+.group{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:16px}
+.group h2{font:700 1.25rem/1.3 Georgia,serif;margin:0}
+.group .note{color:var(--muted);margin:2px 0 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:12px}
+
+.unit{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.unit .head{display:flex;align-items:center;gap:8px}
+.unit .id{font:700 .85rem Georgia,serif;border:1px solid var(--ink);border-radius:6px;padding:0 7px;text-transform:uppercase}
+.unit h3{margin:0;font:700 1.1rem/1.3 Georgia,serif;flex:1}
+.unit .tag{font-size:.8rem;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 9px;white-space:nowrap}
+.unit .who{color:var(--muted);font-size:.9rem;margin-top:-4px}
+.stats{display:flex;gap:8px;flex-wrap:wrap}
+.pill{font-weight:700;border-radius:999px;padding:1px 10px;border:2px solid currentColor}
+.pill.atk{color:var(--atk)} .pill.hp{color:var(--hp)}
+.unit .cost{color:var(--muted);font-size:.92rem}
+.unit .cost b{color:var(--ink)}
+.unit p{margin:0}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>Characters</h1>
+    <a class="back" href="index.html">Back to deck</a>
+  </div>
+  <p class="sub">Every unit with its attack, health, cost and ability.</p>
+  <div id="list"></div>
+</main>
+
+<script src="characters-data.js"></script>
+<script>
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+document.getElementById("list").innerHTML = GROUPS.map(g => `
+  <section class="group">
+    <h2>${esc(g.name)}</h2>
+    ${g.note ? `<p class="note">${esc(g.note)}</p>` : ""}
+    <div class="grid">
+      ${g.units.map(u => `
+        <article class="unit">
+          <div class="head"><span class="id">${esc(u.id)}</span><h3>${esc(u.ability)}</h3>${u.type ? `<span class="tag">${esc(u.type)}</span>` : ""}</div>
+             ${u.unit ? `<div class="who">${esc(u.unit)}</div>` : ""}
+          <div class="stats">
+            <span class="pill atk">${u.atk} atk</span>
+            <span class="pill hp">${u.hp} hp</span>
+          </div>
+          <div class="cost"><b>Cost:</b> ${esc(u.cost)}</div>
+          <p>${esc(u.effect)}</p>
+        </article>`).join("")}
+    </div>
+  </section>`).join("");
+</script>
+</body>
+</html>
