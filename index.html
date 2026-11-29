@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Card Tracker</title>
+<style>
+:root{
+  --bg:#f3f1ec; --surface:#fffefb; --ink:#1d2433; --muted:#6a7285; --line:#d9d5ca;
+  --p1:#2f6f6a; --p2:#b4533c; --accent:#1d2433; --on-accent:#fffefb; --good:#2f6f6a; --bad:#b4533c;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#14171f; --surface:#1d212c; --ink:#ece9e1; --muted:#98a0b3; --line:#323848;
+    --p1:#5fb3aa; --p2:#e08a72; --accent:#ece9e1; --on-accent:#14171f; --good:#5fb3aa; --bad:#e08a72;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#14171f; --surface:#1d212c; --ink:#ece9e1; --muted:#98a0b3; --line:#323848;
+  --p1:#5fb3aa; --p2:#e08a72; --accent:#ece9e1; --on-accent:#14171f; --good:#5fb3aa; --bad:#e08a72;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:16px/1.5 "Trebuchet MS","Segoe UI",system-ui,sans-serif;
+  background:var(--bg) url("https://wallpapershome.com/images/pages/pic_h/6524.jpg") center / cover no-repeat fixed}
+main{max-width:1280px;margin:0 auto;padding:20px 16px 48px}
+h1{font:700 1.7rem/1.2 Georgia,"Times New Roman",serif;margin:0 0 4px}
+h2{font:700 1.15rem/1.3 Georgia,serif;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 20px}
+h1,.sub{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.85)}
+/* page layout: main content on the left, action log on the right */
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.left{min-width:0}
+.log{position:sticky;top:12px;max-height:calc(100vh - 24px);display:flex;flex-direction:column}
+.log-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.log-head h2{margin:0}
+.log-head button{padding:3px 9px;font-size:.85rem}
+.log ul{list-style:none;margin:0;padding:0;overflow-y:auto;flex:1}
+.log li{padding:6px 0 6px 10px;border-bottom:1px solid var(--line);border-left:4px solid var(--line);font-size:.92rem}
+.log li.p0{border-left-color:var(--p1)}
+.log li.p1{border-left-color:var(--p2)}
+.log li .t{display:block;color:var(--muted);font-size:.78rem}
+@media (max-width:900px){
+  .layout{grid-template-columns:1fr}
+  .log{position:static;max-height:380px}
+}
+
+.players{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:640px){.players{grid-template-columns:1fr}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px}
+.player{border-top:6px solid var(--c)}
+.player.p1{--c:var(--p1)} .player.p2{--c:var(--p2)}
+input,select,button{font:inherit;color:inherit}
+input,select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-width:0}
+input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(--c,var(--accent));outline-offset:1px}
+.name{width:100%;font:700 1.25rem Georgia,serif;margin-bottom:10px}
+button{cursor:pointer;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:8px 12px}
+button:hover{border-color:var(--ink)}
+.draw{width:100%;background:var(--c);border-color:var(--c);color:#fff;font-weight:700;padding:12px;font-size:1.05rem}
+.draw:hover{filter:brightness(1.08);border-color:var(--c)}
+.stats{list-style:none;margin:12px 0 0;padding:0;min-height:48px}
+.stats li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.stats .lbl{flex:1;text-transform:capitalize;overflow-wrap:anywhere}
+.stats .lbl::after{content:":"}
+.stats li.off .lbl{opacity:.55}
+.stats input.num{width:5.5rem;text-align:right;font:700 1.15rem Georgia,serif;padding:4px 8px}
+.stats input.num.pos{color:var(--good)} .stats input.num.neg{color:var(--bad)}
+.stats button{padding:2px 9px}
+.stats button.rm{border-color:transparent;background:transparent;color:var(--muted)}
+.stats button.rm:hover{color:var(--bad)}
+.stats button.reset{font-size:.85rem;padding:2px 8px;white-space:nowrap}
+.stats label.act{display:flex;align-items:center;gap:5px;font-size:.9rem;color:var(--muted);white-space:nowrap;cursor:pointer}
+.stats label.act input{width:1.15rem;height:1.15rem;padding:0;margin:0;accent-color:var(--c);cursor:pointer}
+.stats li.on label.act{color:var(--ink);font-weight:700}
+.addstat{display:flex;gap:8px;margin-top:12px}
+.addstat input{flex:1}
+.empty{color:var(--muted);font-style:italic;padding:8px 0}
+.drawn{margin:16px 0;text-align:center;padding:22px 14px}
+.drawn .card{display:inline-block;min-width:220px;border:2px solid var(--ink);border-radius:12px;padding:16px 22px;background:var(--bg);animation:flip .35s ease}
+.drawn .card b{display:block;font:700 1.4rem Georgia,serif}
+.drawn .card small{display:block;color:var(--muted)}
+@keyframes flip{from{transform:rotateY(90deg) scale(.9);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.drawn .card{animation:none}}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+.row input{flex:1 1 130px}
+.row input.amt{flex:0 0 90px}
+.row p{margin:0}
+.pool{color:var(--muted);margin:0 0 8px}
+.cards{list-style:none;margin:0;padding:0}
+.cards li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.cards input.cv,.cards input.cq{width:4.5rem}
+.cards input.cs{flex:1 1 120px}
+.cards .eff{color:var(--muted)}
+.cards li.empty{display:block}
+.foot{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<main>
+  <h1>Card Tracker</h1>
+  <p class="sub">Name your players, define your cards, then draw. Each draw is random from your card list and never runs out.</p>
+
+  <div class="layout">
+    <div class="left">
+      <section class="players" id="players"></section>
+
+      <section class="panel drawn" id="drawn" aria-live="polite">
+        <span class="empty">No card drawn yet. Press a Draw button.</span>
+      </section>
+
+      <section class="panel">
+        <h2>Define cards</h2>
+        <div class="row">
+          <input id="cStat" placeholder="Stat (e.g. movement)" aria-label="Stat tracked">
+          <p>value</p>
+          <input id="cAmt" class="amt" type="number" value="2" aria-label="Amount" title="Amount">
+          <p>copies</p>
+          <input id="cQty" class="amt" type="number" min="1" step="1" value="1" aria-label="Copies in pool" title="Copies in pool">
+          <button id="addCard">Add card</button>
+        </div>
+        <p class="pool" id="poolInfo"></p>
+        <ul class="cards" id="cards"></ul>
+        <div class="foot">
+          <button id="resetCounts">Reset both players' counts</button>
+          <button id="restoreCards">Restore default card set</button>
+        </div>
+      </section>
+    </div>
+
+    <aside class="panel log" aria-label="Action log">
+      <div class="log-head">
+        <h2>Action log</h2>
+        <button id="clearLog">Clear</button>
+      </div>
+      <ul id="log"></ul>
+    </aside>
+  </div>
+</main>
+
+<script>
+const KEY = "card-tracker-v1";
+const FREE_DEFAULT = 3;
+const START_STATS = {gamemaster: 3, summon: 1};                // starting values, also used by the reset button
+const SUMMON_PER_DRAW = .5;                                    // summon goes up by this much for each card drawn
+const CARDS_PER_DRAW = 2;                                      // how many cards each Draw button press pulls
+const LOG_MAX = 60;                                            // how many log entries to keep
+const TOP_STATS = ["gamemaster", "summon"];                    // always shown, above free movement
+const CARD_STATS = ["movement", "attack", "defend", "action"]; // always shown, pulled from card draws
+const FIXED = [...TOP_STATS, ...CARD_STATS];
+const RESERVED = [...FIXED, "free movement"];
+
+// Default card set. Edit these lines to change what a fresh page starts with.
+const DEFAULT_CARDS = [
+  {stat:"movement", amount:1, qty:5},
+  {stat:"attack",   amount:1, qty:10},
+  {stat:"action",   amount:1, qty:9},
+  {stat:"defend",   amount:2, qty:6},
+  {stat:"movement", amount:2, qty:8},
+  {stat:"attack",   amount:2, qty:1},
+  {stat:"action",   amount:2, qty:1}
+];
+const copyDefaults = () => DEFAULT_CARDS.map(c => ({...c}));
+const newPlayer = name => ({name, stats:{...START_STATS}, perm:[], active:{}, free:FREE_DEFAULT});
+
+let state = {
+  players: [newPlayer("Player 1"), newPlayer("Player 2")],
+  cards: copyDefaults(),
+  last: null,
+  log: []
+};
+try { const s = localStorage.getItem(KEY); if (s) state = JSON.parse(s); } catch(e) {}
+state.log = Array.isArray(state.log) ? state.log : [];
+state.players.forEach(p => {
+  p.perm = p.perm || [];
+  p.stats = p.stats || {};
+  p.active = p.active || {};
+  if (typeof p.free !== "number") p.free = FREE_DEFAULT;
+  // older saves: fill in starting values for gamemaster and summon if they were never set
+  for (const k in START_STATS) if (typeof p.stats[k] !== "number") p.stats[k] = START_STATS[k];
+});
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {} }
+
+const $ = id => document.getElementById(id);
+const fmt = n => (n > 0 ? "+" : "") + n;
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+const cls = v => v > 0 ? "pos" : v < 0 ? "neg" : "";
+
+// Add an entry to the action log (newest first). p = player index, or -1 for general actions.
+function addLog(msg, p = -1){
+  const t = new Date().toLocaleTimeString([], {hour: "numeric", minute: "2-digit", second: "2-digit"});
+  state.log.unshift({t, msg, p});
+  if (state.log.length > LOG_MAX) state.log.length = LOG_MAX;
+}
+
+// custom (removable) rows get an "active" checkbox for the character's ability
+function statRow(i, s, v, custom, active){
+  return `
+    <li class="${custom ? (active ? "on" : "off") : ""}"><span class="lbl">${esc(s)}</span>
+      <button data-adj="${i}|${esc(s)}|-1" aria-label="Decrease ${esc(s)}">−</button>
+      <input class="num ${cls(v)}" type="number" step="any" value="${v}" data-i="${i}" data-s="${esc(s)}" aria-label="${esc(s)} value">
+      <button data-adj="${i}|${esc(s)}|1" aria-label="Increase ${esc(s)}">+</button>
+      ${custom ? `<label class="act" title="Turn this ability on or off"><input type="checkbox" data-act="${i}|${esc(s)}" ${active ? "checked" : ""} aria-label="${esc(s)} ability active"> active</label>
+      <button class="rm" data-rm="${i}|${esc(s)}" aria-label="Remove ${esc(s)} row" title="Remove this permanent stat">×</button>` : ""}
+    </li>`;
+}
+
+function freeRow(i, v){
+  return `
+    <li><span class="lbl">free movement</span>
+      <button data-fadj="${i}|-1" aria-label="Decrease free movement">−</button>
+      <input class="num free ${cls(v)}" type="number" step="any" value="${v}" data-i="${i}" aria-label="Free movement value">
+      <button data-fadj="${i}|1" aria-label="Increase free movement">+</button>
+      <button class="reset" data-freset="${i}" title="Set free movement back to ${FREE_DEFAULT}">Reset to ${FREE_DEFAULT}</button>
+    </li>`;
+}
+
+function renderPlayers(){
+  $("players").innerHTML = "";
+  state.players.forEach((p, i) => {
+    const el = document.createElement("div");
+    el.className = "panel player p" + (i + 1);
+    const perm = p.perm.filter(s => !RESERVED.includes(s));
+    const shown = [...FIXED, ...perm];
+    const extra = Object.keys(p.stats).filter(s => !shown.includes(s));
+    const row = s => statRow(i, s, p.stats[s] || 0, perm.includes(s), !!p.active[s]);
+    el.innerHTML = `
+      <input class="name" value="${esc(p.name)}" aria-label="Player ${i+1} name" data-i="${i}">
+      <button class="draw" data-draw="${i}">Draw a card for this player</button>
+      <ul class="stats">
+        ${TOP_STATS.map(row).join("")}
+        ${freeRow(i, p.free)}
+        ${CARD_STATS.map(row).join("")}
+        ${[...perm, ...extra].map(row).join("")}
+      </ul>
+      <div class="addstat">
+        <input class="newstat" data-i="${i}" placeholder="Character name, hp/attack" aria-label="New permanent stat for player ${i+1}">
+        <button data-addstat="${i}">Add</button>
+      </div>`;
+    $("players").appendChild(el);
+  });
+}
+
+function renderCards(){
+  const total = state.cards.reduce((t, c) => t + (c.qty || 1), 0);
+  $("poolInfo").textContent = state.cards.length
+    ? `${total} cards in the pool across ${state.cards.length} types. Edit any value, stat or copy count below.`
+    : "";
+  $("cards").innerHTML = state.cards.length ? state.cards.map((c, i) => `
+    <li>
+      <input class="cv" type="number" step="any" value="${c.amount}" data-ci="${i}" aria-label="Card ${i+1} value" title="Value">
+      <input class="cs" value="${esc(c.stat)}" data-ci="${i}" aria-label="Card ${i+1} stat" title="Stat">
+      <span class="eff">copies</span>
+      <input class="cq" type="number" min="1" step="1" value="${c.qty || 1}" data-ci="${i}" aria-label="Card ${i+1} copies" title="Copies in pool">
+      <button data-del="${i}" aria-label="Remove card ${i+1}">Remove</button>
+    </li>`).join("")
+    : '<li class="empty">No cards yet. Add one above or restore the default set.</li>';
+}
+
+function renderDrawn(){
+  const l = state.last;
+  $("drawn").innerHTML = l && Array.isArray(l.cards)
+    ? l.cards.map(c => `<div class="card"><b>${fmt(c.amount)} ${esc(c.stat)}</b><small>${esc(l.player)}</small></div>`).join(" ")
+      + `<small style="display:block;margin-top:10px;color:var(--muted)">${esc(l.player)} also gets summon ${fmt(l.cards.length * SUMMON_PER_DRAW)}</small>`
+    : '<span class="empty">No card drawn yet. Press a Draw button.</span>';
+}
+
+function renderLog(){
+  $("log").innerHTML = state.log.length
+    ? state.log.map(e => `<li class="p${e.p}"><span class="t">${esc(e.t)}</span>${esc(e.msg)}</li>`).join("")
+    : '<li class="empty" style="border:0">Nothing yet. Actions will show up here.</li>';
+}
+
+function renderAll(){ renderPlayers(); renderCards(); renderDrawn(); renderLog(); save(); }
+
+function pickCard(){
+  const total = state.cards.reduce((t, x) => t + (x.qty || 1), 0);
+  let r = Math.random() * total;
+  return state.cards.find(x => (r -= (x.qty || 1)) < 0) || state.cards[0];
+}
+
+function draw(i){
+  if (!state.cards.length) { alert("Add at least one card first."); return; }
+  const p = state.players[i];
+  const drawn = [];
+  for (let n = 0; n < CARDS_PER_DRAW; n++) {
+    const c = pickCard();
+    p.stats[c.stat] = (p.stats[c.stat] || 0) + c.amount;
+    p.stats.summon = (p.stats.summon || 0) + SUMMON_PER_DRAW;   // summon goes up for each card drawn
+    drawn.push({stat: c.stat, amount: c.amount});
+  }
+  state.last = {player: p.name, cards: drawn};
+  addLog(`${p.name} drew ${drawn.map(c => fmt(c.amount) + " " + c.stat).join(", ")} (summon ${fmt(drawn.length * SUMMON_PER_DRAW)})`, i);
+  renderAll();
+}
+
+function addPermStat(i, raw){
+  const s = raw.replace(/\|/g, "").trim().toLowerCase();
+  if (!s || RESERVED.includes(s)) return;
+  const p = state.players[i];
+  if (!p.perm.includes(s)) p.perm.push(s);
+  if (!(s in p.stats)) p.stats[s] = 0;
+  addLog(`${p.name} added unit "${s}"`, i);
+  renderAll();
+}
+
+$("players").addEventListener("click", e => {
+  const d = e.target.closest("[data-draw]");
+  if (d) return draw(+d.dataset.draw);
+
+  const a = e.target.closest("[data-adj]");
+  if (a) {
+    const [i, s, n] = a.dataset.adj.split("|");
+    const p = state.players[+i];
+    p.stats[s] = (p.stats[s] || 0) + +n;
+    addLog(`${p.name}: ${s} ${fmt(+n)} (now ${p.stats[s]})`, +i);
+    return renderAll();
+  }
+  const fa = e.target.closest("[data-fadj]");
+  if (fa) {
+    const [i, n] = fa.dataset.fadj.split("|");
+    const p = state.players[+i];
+    p.free += +n;
+    addLog(`${p.name}: free movement ${fmt(+n)} (now ${p.free})`, +i);
+    return renderAll();
+  }
+  const fr = e.target.closest("[data-freset]");
+  if (fr) {
+    const i = +fr.dataset.freset;
+    state.players[i].free = FREE_DEFAULT;
+    addLog(`${state.players[i].name}: free movement reset to ${FREE_DEFAULT}`, i);
+    return renderAll();
+  }
+  const ad = e.target.closest("[data-addstat]");
+  if (ad) return addPermStat(+ad.dataset.addstat, ad.parentElement.querySelector(".newstat").value);
+
+  const rm = e.target.closest("[data-rm]");
+  if (rm) {
+    const [i, s] = rm.dataset.rm.split("|");
+    const p = state.players[+i];
+    p.perm = p.perm.filter(x => x !== s);
+    delete p.stats[s];
+    delete p.active[s];
+    addLog(`${p.name} removed unit "${s}"`, +i);
+    renderAll();
+  }
+});
+$("players").addEventListener("input", e => {
+  if (e.target.classList.contains("name")) { state.players[+e.target.dataset.i].name = e.target.value; save(); }
+});
+$("players").addEventListener("change", e => {
+  // ability on/off checkbox
+  if (e.target.dataset.act) {
+    const [i, s] = e.target.dataset.act.split("|");
+    const p = state.players[+i];
+    p.active[s] = e.target.checked;
+    addLog(`${p.name}: ${s} ability turned ${e.target.checked ? "on" : "off"}`, +i);
+    return renderAll();
+  }
+  if (!e.target.classList.contains("num")) return;
+  const v = parseFloat(e.target.value);
+  const val = isNaN(v) ? 0 : v;
+  const i = +e.target.dataset.i, p = state.players[i];
+  if (e.target.classList.contains("free")) {
+    p.free = val;
+    addLog(`${p.name}: free movement set to ${val}`, i);
+  } else {
+    p.stats[e.target.dataset.s] = val;
+    addLog(`${p.name}: ${e.target.dataset.s} set to ${val}`, i);
+  }
+  renderAll();
+});
+$("players").addEventListener("keydown", e => {
+  if (e.key !== "Enter") return;
+  if (e.target.classList.contains("newstat")) addPermStat(+e.target.dataset.i, e.target.value);
+  else if (e.target.classList.contains("num")) e.target.blur();
+});
+
+$("addCard").addEventListener("click", () => {
+  const stat = $("cStat").value.trim().toLowerCase(), amount = parseFloat($("cAmt").value);
+  const qty = Math.max(1, Math.floor(parseFloat($("cQty").value) || 1));
+  if (!stat || isNaN(amount)) { alert("Enter a stat and an amount."); return; }
+  if (stat === "free movement") { alert("Free movement isn't pulled from cards. Use a different stat name."); return; }
+  const same = state.cards.find(c => c.stat === stat && c.amount === amount);
+  if (same) same.qty = (same.qty || 1) + qty; else state.cards.push({stat, amount, qty});
+  addLog(`Card pool: added ${fmt(amount)} ${stat} × ${qty}`);
+  $("cStat").value = ""; $("cQty").value = 1;
+  renderAll(); $("cStat").focus();
+});
+
+// Edit an existing card in place (saves when you press Enter or click away)
+$("cards").addEventListener("change", e => {
+  const t = e.target, c = state.cards[+t.dataset.ci];
+  if (!c) return;
+  if (t.classList.contains("cs")) {
+    const s = t.value.trim().toLowerCase();
+    if (!s || s === "free movement") { alert("Enter a stat name. Free movement isn't pulled from cards."); return renderAll(); }
+    c.stat = s;
+  } else if (t.classList.contains("cv")) {
+    const v = parseFloat(t.value);
+    if (!isNaN(v)) c.amount = v;
+  } else if (t.classList.contains("cq")) {
+    c.qty = Math.max(1, Math.floor(parseFloat(t.value) || 1));
+  }
+  addLog(`Card pool: edited card to ${fmt(c.amount)} ${c.stat} × ${c.qty || 1}`);
+  renderAll();
+});
+$("cards").addEventListener("keydown", e => {
+  if (e.key === "Enter" && e.target.tagName === "INPUT") e.target.blur();
+});
+$("cards").addEventListener("click", e => {
+  const d = e.target.closest("[data-del]");
+  if (d) {
+    const c = state.cards.splice(+d.dataset.del, 1)[0];
+    if (c) addLog(`Card pool: removed ${fmt(c.amount)} ${c.stat} × ${c.qty || 1}`);
+    renderAll();
+  }
+});
+
+// Reset puts every count back to its starting value: gamemaster 3, summon 1, free movement 3, everything else 0
+$("resetCounts").addEventListener("click", () => {
+  state.players.forEach(p => { p.stats = {...START_STATS}; p.free = FREE_DEFAULT; });
+  state.last = null;
+  addLog("Reset both players' counts");
+  renderAll();
+});
+$("restoreCards").addEventListener("click", () => {
+  if (!confirm("Replace your current card list with the default set?")) return;
+  state.cards = copyDefaults();
+  addLog("Restored the default card set");
+  renderAll();
+});
+$("clearLog").addEventListener("click", () => { state.log = []; renderAll(); });
+
+renderAll();
+</script>
+</body>
+</html>
