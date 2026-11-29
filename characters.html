@@ -26,9 +26,27 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;color:var(--ink);font:16px/1.5 "Trebuchet MS","Segoe UI",system-ui,sans-serif;
   background:var(--bg) url("https://wallpapershome.com/images/pages/pic_h/6524.jpg") center / cover no-repeat fixed}
 main{max-width:1100px;margin:0 auto;padding:20px 16px 48px}
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:4px}
-h1{font:700 1.7rem/1.2 Georgia,"Times New Roman",serif;margin:0;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.85)}
-.sub{margin:0 0 20px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.85)}
+.top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+
+.top h1 {
+  grid-column: 2;
+  margin: 0;
+  text-align: center;
+}
+.top h2 {
+  grid-column: 2;
+  margin: 0;
+  text-align: center;
+}
+.top .back {
+  grid-column: 3;
+  justify-self: end;
+}
+.sub{   text-align: center; margin:0 0 20px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.85)}
 .back{text-decoration:none;font-weight:700;padding:8px 14px;border-radius:8px;background:var(--surface);color:var(--ink);border:1px solid var(--line)}
 .back:hover{border-color:var(--ink)}
 .back:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
@@ -50,6 +68,18 @@ h1{font:700 1.7rem/1.2 Georgia,"Times New Roman",serif;margin:0;color:#fff;text-
 .unit .cost{color:var(--muted);font-size:.92rem}
 .unit .cost b{color:var(--ink)}
 .unit p{margin:0}
+.rules-dropdown {
+  text-align: center;
+  margin: 10px 0 20px;
+}
+
+.rules-dropdown summary {
+  cursor: pointer;
+  font-weight: bold;
+  font-size: 1.1rem;
+  user-select: none;
+}
+
 </style>
 </head>
 <body>
@@ -58,7 +88,13 @@ h1{font:700 1.7rem/1.2 Georgia,"Times New Roman",serif;margin:0;color:#fff;text-
     <h1>Characters</h1>
     <a class="back" href="index.html">Back to deck</a>
   </div>
-  <p class="sub">Every unit with its attack, health, cost and ability.</p>
+    <details class="rules-dropdown">
+    <h2 class="sub" style="text-shadow: -1.5px -1.5px 0 #14171f, 1.5px -1.5px 0 #14171f, -1.5px 1.5px 0 #14171f, 1.5px 1.5px 0 #14171f;">Summons must be performed at the start of a turn</h2>
+      <h2 class="sub" style="text-shadow: -1.5px -1.5px 0 #14171f, 1.5px -1.5px 0 #14171f, -1.5px 1.5px 0 #14171f, 1.5px 1.5px 0 #14171f;">Units cannot move after they attack unless their ability allows</h2>
+  <h2 class="sub" style="text-shadow: -1.5px -1.5px 0 #14171f, 1.5px -1.5px 0 #14171f, -1.5px 1.5px 0 #14171f, 1.5px 1.5px 0 #14171f;">All fractional abilities are (rounded up to the nearest multiple of 5)</h2>
+  <h2 class="sub" style="text-shadow: -1.5px -1.5px 0 #14171f, 1.5px -1.5px 0 #14171f, -1.5px 1.5px 0 #14171f, 1.5px 1.5px 0 #14171f;">Costs for abilities cannot use free movement as a resource</h2>
+  <h2 class="sub" style="text-shadow: -1.5px -1.5px 0 #14171f, 1.5px -1.5px 0 #14171f, -1.5px 1.5px 0 #14171f, 1.5px 1.5px 0 #14171f;">Each unit can only use each of it's abilities once per turn and must be done prior to attacking</h2>
+  </details>
   <div id="list"></div>
 </main>
 
@@ -80,7 +116,7 @@ document.getElementById("list").innerHTML = GROUPS.map(g => `
             <span class="pill hp">${u.hp} hp</span>
           </div>
           <div class="cost"><b>Cost:</b> ${esc(u.cost)}</div>
-          <p>${esc(u.effect)}</p>
+          <p>${esc(u.effect).replace(/\n/g, "<br>")}</p>
         </article>`).join("")}
     </div>
   </section>`).join("");
