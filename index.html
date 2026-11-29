@@ -320,13 +320,13 @@ function draw(i){
   renderAll();
 }
 
-function addPermStat(i, raw){
+function addPermStat(i, raw, startVal = 0){
   const s = raw.replace(/\|/g, "").trim().toLowerCase();
   if (!s || RESERVED.includes(s)) return;
   const p = state.players[i];
   if (!p.perm.includes(s)) p.perm.push(s);
-  if (!(s in p.stats)) p.stats[s] = 0;
-  addLog(`${p.name} added unit "${s}"`, i);
+  if (!(s in p.stats)) p.stats[s] = startVal;
+  addLog(`${p.name} added unit "${s}"${startVal ? ` (${startVal} hp)` : ""}`, i);
   renderAll();
 }
 
@@ -379,7 +379,7 @@ $("players").addEventListener("change", e => {
   if (e.target.classList.contains("pick")) {
     const [gi, ui] = e.target.value.split(":");
     const g = CHAR_GROUPS.filter(x => x.units.length)[+gi], u = g && g.units[+ui];
-    if (u) addPermStat(+e.target.dataset.i, charName(g, u));
+    if (u) addPermStat(+e.target.dataset.i, charName(g, u), u.hp);
     return renderAll();
   }
   // ability on/off checkbox
