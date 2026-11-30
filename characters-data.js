@@ -24,7 +24,7 @@ const GROUPS = [
   { name:"Berserker", units:[
     {id:"a4", atk:80, hp:160, cost:"Pay half current health", ability:"Blood Thirst", type:"On-hit",
      effect:"This unit deals 40 more damage this turn."},
-       {id:"c3", atk:60, hp:70, cost:"1 Attack OR 1 Action", ability:"anchor", type:"On-hit",
+       {id:"b3", atk:60, hp:70, cost:"1 Attack OR 1 Action", ability:"anchor", type:"On-hit",
      effect:"This unit deals 20 more damage this turn if this unit does not move before attacking."},
   ]},
   { name:"Tank", units:[

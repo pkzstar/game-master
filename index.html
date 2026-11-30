@@ -131,10 +131,12 @@ button:hover{border-color:var(--ink)}
         </div>
         <p class="pool" id="poolInfo"></p>
         <ul class="cards" id="cards"></ul>
-        <div class="foot">
-          <button id="resetCounts">Reset both players' counts</button>
-          <button id="restoreCards">Restore default card set</button>
-        </div>
+<div class="foot">
+  <button id="resetCounts">Reset both players' counts</button>
+  <button id="resetChars">Reset characters</button>
+  <button id="restoreCards">Restore default card set</button>
+  <button id="resetAll">Reset all</button>
+</div>
       </section>
     </div>
 
@@ -201,9 +203,15 @@ const cls = v => v > 0 ? "pos" : v < 0 ? "neg" : "";
 // Dropdown of characters, pulled from characters-data.js
 const CHAR_GROUPS = typeof GROUPS !== "undefined" ? GROUPS : [];
 const charName = (g, u) => `${u.unit || g.name} ${u.id} (${u.hp}hp/${u.atk}atk)`;
-const CHAR_OPTIONS = CHAR_GROUPS.filter(g => g.units.length).map((g, gi) => `
+// Summon cost = the number in the character's id (a4 -> 4, e5 -> 5)
+const charCost = u => parseInt(String(u.id).replace(/\D/g, ""), 10) || 0;
+// Built per player so options the player can't afford are greyed out
+const charOptions = summon => CHAR_GROUPS.filter(g => g.units.length).map((g, gi) => `
   <optgroup label="${esc(g.name)}">
-    ${g.units.map((u, ui) => `<option value="${gi}:${ui}">${esc(u.id)}: ${esc(u.ability)} (${u.hp}hp/${u.atk}atk)</option>`).join("")}
+    ${g.units.map((u, ui) => {
+      const c = charCost(u);
+      return `<option value="${gi}:${ui}"${c > summon ? " disabled" : ""}>${esc(u.id)}: ${esc(u.ability)} (${u.hp}hp/${u.atk}atk) · ${c} summon</option>`;
+    }).join("")}
   </optgroup>`).join("");
 
 // Add an entry to the action log (newest first). p = player index, or -1 for general actions.
@@ -256,7 +264,7 @@ function renderPlayers(){
       <div class="addstat">
         <select class="pick" data-i="${i}" aria-label="Pick a character for player ${i+1}">
           <option value="">Pick a character from the list…</option>
-          ${CHAR_OPTIONS}
+          ${charOptions(p.stats.summon || 0)}
         </select>
       </div>
       <div class="addstat">
@@ -296,6 +304,32 @@ function renderLog(){
     ? state.log.map(e => `<li class="p${e.p}"><span class="t">${esc(e.t)}</span>${esc(e.msg)}</li>`).join("")
     : '<li class="empty" style="border:0">Nothing yet. Actions will show up here.</li>';
 }
+// Reset characters: removes every character/custom unit row from both players (summon is not refunded)
+$("resetChars").addEventListener("click", () => {
+  if (!confirm("Remove all characters from both players?")) return;
+  state.players.forEach(p => {
+    p.perm.forEach(s => { delete p.stats[s]; });
+    p.perm = [];
+    p.active = {};
+  });
+  addLog("Reset characters for both players");
+  renderAll();
+});
+
+// Reset all: deck, characters, resources/cards and the log
+$("resetAll").addEventListener("click", () => {
+  if (!confirm("Reset everything? This restores the default deck, removes all characters, resets all resources and clears the log.")) return;
+  state.players.forEach(p => {
+    p.stats = {...START_STATS};
+    p.free = FREE_DEFAULT;
+    p.perm = [];
+    p.active = {};
+  });
+  state.cards = copyDefaults();
+  state.last = null;
+  state.log = [];
+  renderAll();
+});
 
 function renderAll(){ renderPlayers(); renderCards(); renderDrawn(); renderLog(); save(); }
 
@@ -379,7 +413,13 @@ $("players").addEventListener("change", e => {
   if (e.target.classList.contains("pick")) {
     const [gi, ui] = e.target.value.split(":");
     const g = CHAR_GROUPS.filter(x => x.units.length)[+gi], u = g && g.units[+ui];
-    if (u) addPermStat(+e.target.dataset.i, charName(g, u), u.hp);
+    if (u) {
+      const i = +e.target.dataset.i, p = state.players[i], cost = charCost(u);
+      if (cost > (p.stats.summon || 0)) { alert("Not enough summon."); return renderAll(); }
+      p.stats.summon = (p.stats.summon || 0) - cost;
+      addLog(`${p.name} spent ${cost} summon (now ${p.stats.summon})`, i);
+      addPermStat(i, charName(g, u), u.hp);
+    }
     return renderAll();
   }
   // ability on/off checkbox
