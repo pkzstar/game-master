@@ -60,6 +60,8 @@ h1,.sub{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.85)}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px}
 .player{border-top:6px solid var(--c)}
 .player.p1{--c:var(--p1)} .player.p2{--c:var(--p2)}
+.drawcount{color:var(--muted);font-size:.9rem;margin-bottom:6px}
+.drawcount b{color:var(--ink);font-size:1.05rem}
 input,select,button{font:inherit;color:inherit}
 input,select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-width:0}
 input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(--c,var(--accent));outline-offset:1px}
@@ -155,9 +157,16 @@ button:hover{border-color:var(--ink)}
 <script src="characters-data.js"></script>
 <script>
 const KEY = "card-tracker-v1";
-const FREE_DEFAULT = 3;
+const FREE_DEFAULT = 2;
 const START_STATS = {gamemaster: 3, summon: 1};                // starting values, also used by the reset button
-const SUMMON_PER_DRAW = .5;                                    // summon goes up by this much for each card drawn
+const SUMMON_PER_DRAW = .5;
+const ATTACK_PER_DRAW = 1;                                     // attack gained per draw
+const ATTACK_BONUS_DRAW = 10;                                   // from this draw number onward...
+const ATTACK_BONUS_AMOUNT = 2;                                 // ...attack gained per draw becomes this
+const MOVE_BONUS_DRAW = 10;                                    // from this draw number onward...
+const MOVE_BONUS_AMOUNT = 1;                                   // ...the player also gains this much movement per draw
+const ACTION_BONUS_DRAW = 15;                                  // from this draw number onward...
+const ACTION_BONUS_AMOUNT = 1;                                 // ...the player also gains this much action per draw
 const CARDS_PER_DRAW = 2;                                      // how many cards each Draw button press pulls
 const LOG_MAX = 60;                                            // how many log entries to keep
 const TOP_STATS = ["gamemaster", "summon"];                    // always shown, above free movement
@@ -167,16 +176,13 @@ const RESERVED = [...FIXED, "free movement"];
 
 // Default card set. Edit these lines to change what a fresh page starts with.
 const DEFAULT_CARDS = [
-  {stat:"movement", amount:1, qty:5},
-  {stat:"attack",   amount:1, qty:10},
-  {stat:"action",   amount:1, qty:9},
-  {stat:"defend",   amount:2, qty:6},
-  {stat:"movement", amount:2, qty:8},
-  {stat:"attack",   amount:2, qty:1},
-  {stat:"action",   amount:2, qty:1}
+  {stat:"attack",   amount:1, qty:5},
+  {stat:"action",   amount:1, qty:10},
+  {stat:"movement", amount:1, qty:20},
+  {stat:"defend",   amount:3, qty:5},
 ];
 const copyDefaults = () => DEFAULT_CARDS.map(c => ({...c}));
-const newPlayer = name => ({name, stats:{...START_STATS}, perm:[], active:{}, free:FREE_DEFAULT});
+const newPlayer = name => ({name, stats:{...START_STATS}, perm:[], active:{}, free:FREE_DEFAULT, draws:0});
 
 let state = {
   players: [newPlayer("Player 1"), newPlayer("Player 2")],
@@ -191,6 +197,7 @@ state.players.forEach(p => {
   p.stats = p.stats || {};
   p.active = p.active || {};
   if (typeof p.free !== "number") p.free = FREE_DEFAULT;
+  if (typeof p.draws !== "number") p.draws = 0;
   // older saves: fill in starting values for gamemaster and summon if they were never set
   for (const k in START_STATS) if (typeof p.stats[k] !== "number") p.stats[k] = START_STATS[k];
 });
@@ -203,6 +210,10 @@ const cls = v => v > 0 ? "pos" : v < 0 ? "neg" : "";
 // Dropdown of characters, pulled from characters-data.js
 const CHAR_GROUPS = typeof GROUPS !== "undefined" ? GROUPS : [];
 const charName = (g, u) => `${u.unit || g.name} ${u.id} (${u.hp}hp/${u.atk}atk)`;
+// Free movement reset target: 3 normally, +1 for each Full Throttle unit that is set to active
+const abilityByKey = {};
+CHAR_GROUPS.forEach(g => g.units.forEach(u => { abilityByKey[charName(g, u).toLowerCase()] = String(u.ability).toLowerCase(); }));
+const freeTarget = p => FREE_DEFAULT + p.perm.filter(s => p.active[s] && abilityByKey[s.replace(/ #\d+$/, "")] === "full throttle").length;
 // Summon cost = the number in the character's id (a4 -> 4, e5 -> 5)
 const charCost = u => parseInt(String(u.id).replace(/\D/g, ""), 10) || 0;
 // Built per player so options the player can't afford are greyed out
@@ -233,13 +244,13 @@ function statRow(i, s, v, custom, active){
     </li>`;
 }
 
-function freeRow(i, v){
+function freeRow(i, v, target){
   return `
     <li><span class="lbl">free movement</span>
       <button data-fadj="${i}|-1" aria-label="Decrease free movement">−</button>
       <input class="num free ${cls(v)}" type="number" step="any" value="${v}" data-i="${i}" aria-label="Free movement value">
       <button data-fadj="${i}|1" aria-label="Increase free movement">+</button>
-      <button class="reset" data-freset="${i}" title="Set free movement back to ${FREE_DEFAULT}">Reset to ${FREE_DEFAULT}</button>
+      <button class="reset" data-freset="${i}" title="Set free movement back to ${target}">Reset to ${target}</button>
     </li>`;
 }
 
@@ -253,11 +264,12 @@ function renderPlayers(){
     const extra = Object.keys(p.stats).filter(s => !shown.includes(s));
     const row = s => statRow(i, s, p.stats[s] || 0, perm.includes(s), !!p.active[s]);
     el.innerHTML = `
+      <div class="drawcount">Times drawn: <b>${p.draws}</b></div>
       <input class="name" value="${esc(p.name)}" aria-label="Player ${i+1} name" data-i="${i}">
       <button class="draw" data-draw="${i}">Draw a card for this player</button>
       <ul class="stats">
         ${TOP_STATS.map(row).join("")}
-        ${freeRow(i, p.free)}
+        ${freeRow(i, p.free, freeTarget(p))}
         ${CARD_STATS.map(row).join("")}
         ${[...perm, ...extra].map(row).join("")}
       </ul>
@@ -324,6 +336,7 @@ $("resetAll").addEventListener("click", () => {
     p.free = FREE_DEFAULT;
     p.perm = [];
     p.active = {};
+    p.draws = 0;
   });
   state.cards = copyDefaults();
   state.last = null;
@@ -338,10 +351,11 @@ function pickCard(){
   let r = Math.random() * total;
   return state.cards.find(x => (r -= (x.qty || 1)) < 0) || state.cards[0];
 }
-
 function draw(i){
   if (!state.cards.length) { alert("Add at least one card first."); return; }
   const p = state.players[i];
+  p.free = freeTarget(p);                                       // each draw resets free movement to the reset button's value
+  p.draws = (p.draws || 0) + 1;                                 // count this draw
   const drawn = [];
   for (let n = 0; n < CARDS_PER_DRAW; n++) {
     const c = pickCard();
@@ -349,8 +363,14 @@ function draw(i){
     p.stats.summon = (p.stats.summon || 0) + SUMMON_PER_DRAW;   // summon goes up for each card drawn
     drawn.push({stat: c.stat, amount: c.amount});
   }
+  const atkGain = p.draws >= ATTACK_BONUS_DRAW ? ATTACK_BONUS_AMOUNT : ATTACK_PER_DRAW;
+  p.stats.attack = (p.stats.attack || 0) + atkGain;             // bonus attack for drawing
+  const moveGain = p.draws >= MOVE_BONUS_DRAW ? MOVE_BONUS_AMOUNT : 0;
+  p.stats.movement = (p.stats.movement || 0) + moveGain;        // bonus movement for drawing late in the game
+  const actionGain = p.draws >= ACTION_BONUS_DRAW ? ACTION_BONUS_AMOUNT : 0;
+  p.stats.action = (p.stats.action || 0) + actionGain;          // bonus action for drawing even later in the game
   state.last = {player: p.name, cards: drawn};
-  addLog(`${p.name} drew ${drawn.map(c => fmt(c.amount) + " " + c.stat).join(", ")} (summon ${fmt(drawn.length * SUMMON_PER_DRAW)})`, i);
+  addLog(`${p.name} drew ${drawn.map(c => fmt(c.amount) + " " + c.stat).join(", ")} (summon ${fmt(drawn.length * SUMMON_PER_DRAW)}, attack ${fmt(atkGain)}${moveGain ? ", bonus movement " + fmt(moveGain) : ""}${actionGain ? ", bonus action " + fmt(actionGain) : ""}, free movement reset to ${p.free})`, i);
   renderAll();
 }
 
@@ -387,8 +407,9 @@ $("players").addEventListener("click", e => {
   const fr = e.target.closest("[data-freset]");
   if (fr) {
     const i = +fr.dataset.freset;
-    state.players[i].free = FREE_DEFAULT;
-    addLog(`${state.players[i].name}: free movement reset to ${FREE_DEFAULT}`, i);
+    const t = freeTarget(state.players[i]);
+    state.players[i].free = t;
+    addLog(`${state.players[i].name}: free movement reset to ${t}`, i);
     return renderAll();
   }
   const ad = e.target.closest("[data-addstat]");
@@ -492,7 +513,7 @@ $("cards").addEventListener("click", e => {
 
 // Reset puts every count back to its starting value: gamemaster 3, summon 1, free movement 3, everything else 0
 $("resetCounts").addEventListener("click", () => {
-  state.players.forEach(p => { p.stats = {...START_STATS}; p.free = FREE_DEFAULT; });
+  state.players.forEach(p => { p.stats = {...START_STATS}; p.free = freeTarget(p); });
   state.last = null;
   addLog("Reset both players' counts");
   renderAll();
